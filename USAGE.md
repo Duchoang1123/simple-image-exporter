@@ -1,0 +1,2 @@
+# Simple Image Exporter
+Double-click run.bat. Select an input folder inside the application, select sheet, row and column grouping dimensions, update preview and export Excel. Set all dimensions to なし for a sequential grid. No conditions.csv or external repository required. Install dependencies in an approved environment with python -m pip install -r requirements.txt. One grouping dimension per axis. Windows GUI testing pending.
