@@ -131,7 +131,7 @@ class App:
         self.canvas=tk.Canvas(area); self.canvas.grid(row=0,column=0,sticky='nsew')
         for orient,cmd,row,col in [('vertical',self.canvas.yview,0,1),('horizontal',self.canvas.xview,1,0)]:
             sb=ttk.Scrollbar(area,orient=orient,command=cmd); sb.grid(row=row,column=col,sticky='ns' if orient=='vertical' else 'ew')
-            self.canvas.configure(**{orient[0]+'scrollcommand':sb.set})
+            self.canvas.configure(**{('y' if orient=='vertical' else 'x')+'scrollcommand':sb.set})
         area.rowconfigure(0,weight=1); area.columnconfigure(0,weight=1)
         self.inner=ttk.Frame(self.canvas); self.canvas.create_window((0,0),window=self.inner,anchor='nw')
         self.inner.bind('<Configure>',lambda e:self.canvas.configure(scrollregion=self.canvas.bbox('all')))
