@@ -57,7 +57,27 @@ def thumbnail(p,w,h,quality=85):
         im.thumbnail((w,h),Image.Resampling.LANCZOS)
         return im.copy()
 
-def export(layout,target,w,h,desc,quality,show_names,titles=None):
+def embedded_image(p,w,h,q,original):
+    with Image.open(p) as source:
+        im=ImageOps.exif_transpose(source)
+        scale=min(1,w/im.width,h/im.height)
+        dw=max(1,round(im.width*scale)); dh=max(1,round(im.height*scale))
+        if not original:
+            im=im.convert('RGB')
+            im.thumbnail((w,h),Image.Resampling.LANCZOS)
+            dw,dh=im.size
+        stream=BytesIO()
+        if original:
+            if source.format in ('JPEG','PNG') and source.getexif().get(274,1)==1:
+                stream.write(p.read_bytes())
+            else:
+                im.convert('RGBA' if 'A' in im.getbands() else 'RGB').save(stream,'PNG')
+        else:
+            im.save(stream,'JPEG',quality=q)
+        stream.seek(0)
+        return stream,dw,dh
+
+def export(layout,target,w,h,desc,quality,show_names,titles=None,original=False):
     titles=titles or ('','')
     wb=Workbook(); wb.remove(wb.active)
     errors=[]; used=set(); count=0
@@ -90,8 +110,8 @@ def export(layout,target,w,h,desc,quality,show_names,titles=None):
                 label.alignment=Alignment(horizontal='center',wrap_text=True)
                 ws.row_dimensions[y+1].height=30
             try:
-                im=thumbnail(p,w,h); stream=BytesIO(); im.save(stream,format='JPEG',quality=quality)
-                stream.seek(0); pic=XLImage(stream); ws.add_image(pic,ws.cell(y,x).coordinate); count+=1
+                stream,dw,dh=embedded_image(p,w,h,quality,original)
+                pic=XLImage(stream); pic.width=dw; pic.height=dh; ws.add_image(pic,ws.cell(y,x).coordinate); count+=1
             except Exception as e:
                 errors.append(f'{p.name}: {e}'); ws.cell(y,x,'画像読込エラー')
         for cell in ws[1]:
@@ -130,6 +150,8 @@ class App:
             v=tk.StringVar(value=str(default)); self.values.append((v,lo,hi))
             ttk.Spinbox(sizes,from_=lo,to=hi,textvariable=v,width=5).pack(side='left',padx=4)
         self.names=tk.BooleanVar(value=True)
+        self.original=tk.BooleanVar(value=True)
+        ttk.Checkbutton(bar,text='元の解像度を保持',variable=self.original).pack(side='right')
         ttk.Checkbutton(sizes,text='ファイル名',variable=self.names).pack(side='left')
         buttons=ttk.Frame(root,padding=8); buttons.pack(fill='x')
         ttk.Button(buttons,text='条件マッピング',command=self.mapping).pack(side='left',padx=5)
@@ -221,7 +243,7 @@ class App:
         target=filedialog.asksaveasfilename(defaultextension='.xlsx',filetypes=[('Excel','*.xlsx')])
         if not target:return
         try:
-            count,errors=export(layout,target,w,h,d,q,self.names.get(),self.active_titles())
+            count,errors=export(layout,target,w,h,d,q,self.names.get(),self.active_titles(),original=self.original.get())
             messagebox.showinfo('出力結果',f'{count} 枚を出力しました。\n'+ '\n'.join(errors))
         except Exception as e:messagebox.showerror('出力エラー',str(e))
 
